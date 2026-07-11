@@ -114,6 +114,7 @@ Caused by: org.yaml.snakeyaml.parser.ParserException: expected <block end>, but 
                 "metric": "http_server_error_rate",
                 "value": 35.0,
                 "baseline": 0.1,
+                "failed_requests": 24312,
                 "api": "/wallet/redeem",
                 "service": "wallet-service",
                 "instances": ["wallet-v2-1", "wallet-v2-2", "wallet-v2-3"],
@@ -338,7 +339,9 @@ Caused by: org.yaml.snakeyaml.parser.ParserException: expected <block end>, but 
     return Scenario(
         id="wallet-nacos-timeout",
         title="Wallet Nacos routing configuration failure",
-        description="Malformed routing YAML breaks channel selection and causes wallet redeem 500s.",
+        description=(
+            "Malformed routing YAML breaks channel selection and causes wallet redeem 500s."
+        ),
         alert=alert,
         metrics=metrics,
         logs=logs,

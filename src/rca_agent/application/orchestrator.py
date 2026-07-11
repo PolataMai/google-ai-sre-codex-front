@@ -216,7 +216,9 @@ class IncidentOrchestrator:
             kind=EvidenceKind.CODE,
             source="code-graph-correlator",
             occurred_at=representative.occurred_at,
-            summary=f"{config_key} change is on the failing {alert.affected_api or 'API'} code path",
+            summary=(
+                f"{config_key} change is on the failing {alert.affected_api or 'API'} code path"
+            ),
             attributes={
                 "on_failure_path": bool(path),
                 "graph_path": path or [],
@@ -244,7 +246,8 @@ class IncidentOrchestrator:
             category="configuration",
             title=f"Malformed configuration {config_key}",
             description=(
-                f"The configuration change at {change.occurred_at.isoformat()} made the YAML invalid, "
+                "The configuration change at "
+                f"{change.occurred_at.isoformat()} made the YAML invalid, "
                 "causing the channel routing configuration load to fail."
             ),
             code_location=code_location,
@@ -344,9 +347,34 @@ class IncidentOrchestrator:
                 ]
             )
         )
-        key_evidence = [evidence_by_id[evidence_id] for evidence_id in key_ids if evidence_id in evidence_by_id]
+        key_evidence = [
+            evidence_by_id[evidence_id] for evidence_id in key_ids if evidence_id in evidence_by_id
+        ]
         change = next((item for item in key_evidence if item.kind == EvidenceKind.CHANGE), None)
+        error_metric = next(
+            (
+                item
+                for item in key_evidence
+                if item.kind == EvidenceKind.METRIC
+                and item.attributes.get("metric") == investigation.alert.metric
+            ),
+            None,
+        )
+        recovery = next(
+            (
+                item
+                for item in key_evidence
+                if item.kind == EvidenceKind.VERIFICATION
+                and item.attributes.get("result") == "recovered"
+            ),
+            None,
+        )
         change_time = change.occurred_at.strftime("%H:%M:%S") if change else "unknown time"
+        duration_minutes = (
+            round((recovery.occurred_at - change.occurred_at).total_seconds() / 60)
+            if change and recovery
+            else None
+        )
         if primary.status == CandidateStatus.CONFIRMED:
             root_cause = (
                 f"{change_time} 的 Nacos 配置 {primary.configuration_key} 删除了 timeout 值，"
@@ -373,6 +401,10 @@ class IncidentOrchestrator:
                 "api": investigation.alert.affected_api,
                 "instances": investigation.alert.instances,
                 "environment": investigation.alert.environment,
+                "failed_requests": error_metric.attributes.get("failed_requests")
+                if error_metric
+                else None,
+                "duration_minutes": duration_minutes,
             },
             recommendations=[
                 "回滚 wallet.channel.routing 配置并隔离配置加载失败实例。",

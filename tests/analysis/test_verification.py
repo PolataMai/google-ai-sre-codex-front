@@ -3,7 +3,6 @@ from datetime import datetime, timedelta
 from rca_agent.analysis.verification import VerificationContext, verify_candidate
 from rca_agent.domain.models import Alert, Evidence, EvidenceKind, RootCauseCandidate
 
-
 BASE_TIME = datetime.fromisoformat("2026-07-11T15:20:02+08:00")
 
 
@@ -17,7 +16,9 @@ def test_verifier_emits_strong_contradiction_when_change_follows_failure() -> No
     )
     candidate = _candidate([runtime.id, change.id])
 
-    result = verify_candidate(candidate, VerificationContext(alert=_alert(), evidence=[runtime, change]))
+    result = verify_candidate(
+        candidate, VerificationContext(alert=_alert(), evidence=[runtime, change])
+    )
 
     assert len(result.generated_evidence) == 1
     assert result.generated_evidence[0].attributes["outcome"] == "contradicts"

@@ -10,7 +10,6 @@ from rca_agent.domain.models import (
     ScoreBreakdown,
 )
 
-
 RUNTIME_KINDS = {
     EvidenceKind.METRIC,
     EvidenceKind.LOG,
@@ -130,7 +129,9 @@ def _temporal_score(changes: list[Evidence], runtime: list[Evidence]) -> int:
     preceding_changes = [item for item in changes if item.occurred_at <= first_runtime]
     if not preceding_changes:
         return 0
-    elapsed_seconds = (first_runtime - max(item.occurred_at for item in preceding_changes)).total_seconds()
+    elapsed_seconds = (
+        first_runtime - max(item.occurred_at for item in preceding_changes)
+    ).total_seconds()
     if elapsed_seconds <= 2 * 60 * 60:
         return 20
     if elapsed_seconds <= 24 * 60 * 60:

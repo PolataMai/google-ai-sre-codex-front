@@ -8,7 +8,6 @@ from rca_agent.domain.models import (
 )
 from rca_agent.domain.scoring import score_candidate
 
-
 BASE_TIME = datetime.fromisoformat("2026-07-11T15:20:02+08:00")
 
 
@@ -79,7 +78,9 @@ def _candidate(evidence: list[Evidence]) -> RootCauseCandidate:
         title="Malformed wallet routing YAML",
         description="The timeout value was removed.",
         configuration_key="wallet.channel.routing",
-        supporting_evidence_ids=[item.id for item in evidence if item.kind != EvidenceKind.VERIFICATION],
+        supporting_evidence_ids=[
+            item.id for item in evidence if item.kind != EvidenceKind.VERIFICATION
+        ],
         verification_ids=verification_ids,
     )
 

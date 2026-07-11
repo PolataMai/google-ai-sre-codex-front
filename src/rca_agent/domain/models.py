@@ -123,7 +123,9 @@ class ScoreBreakdown(StrictModel):
 
     @property
     def total(self) -> int:
-        positive = self.temporal + self.trace + self.code + self.change + self.scope + self.validation
+        positive = (
+            self.temporal + self.trace + self.code + self.change + self.scope + self.validation
+        )
         return max(0, min(100, positive - self.contradiction_penalty))
 
 

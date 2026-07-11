@@ -38,9 +38,7 @@ def test_graph_stops_at_max_depth_and_handles_cycles() -> None:
 def test_correlation_links_runtime_code_change_and_verification_evidence() -> None:
     scenario = ScenarioRegistry.default().get("wallet-nacos-timeout")
     graph = DirectedGraph(scenario.graph_nodes, scenario.graph_edges)
-    evidence = (
-        scenario.logs + scenario.traces + scenario.changes + scenario.verifications
-    )
+    evidence = scenario.logs + scenario.traces + scenario.changes + scenario.verifications
 
     links = correlate_evidence(evidence, graph, cluster_logs(scenario.logs))
     triples = {(link.source_id, link.relationship, link.target_id) for link in links}

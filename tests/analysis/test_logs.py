@@ -3,7 +3,6 @@ from datetime import datetime
 from rca_agent.analysis.logs import cluster_logs, normalize_message, parse_java_stack
 from rca_agent.domain.models import Evidence, EvidenceKind
 
-
 STACK = """java.lang.IllegalStateException: configuration refresh failed
     at com.acme.wallet.config.ChannelConfigRefresher.refresh(ChannelConfigRefresher.java:54)
 Caused by: org.yaml.snakeyaml.parser.ParserException: expected <block end>, but found ':'

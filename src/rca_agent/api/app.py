@@ -1,6 +1,6 @@
 from __future__ import annotations
 
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 from typing import Annotated, Any
 from uuid import UUID
 
@@ -33,13 +33,15 @@ def create_app() -> FastAPI:
     app = FastAPI(
         title="Evidence-Driven RCA Agent",
         version="0.1.0",
-        description="Deterministic, auditable root-cause investigations from runtime and change evidence.",
+        description=(
+            "Deterministic, auditable root-cause investigations from runtime and change evidence."
+        ),
     )
     registry = ScenarioRegistry.default()
     service = InvestigationService(
         registry=registry,
         repository=InMemoryInvestigationRepository(),
-        clock=lambda: datetime.now(timezone.utc),
+        clock=lambda: datetime.now(UTC),
     )
     app.state.registry = registry
     app.state.investigation_service = service

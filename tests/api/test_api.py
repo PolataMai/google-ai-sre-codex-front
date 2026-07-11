@@ -41,9 +41,7 @@ def test_scenario_investigation_returns_confirmed_report(client: TestClient) -> 
 
 
 def test_unknown_investigation_has_stable_error(client: TestClient) -> None:
-    response = client.get(
-        "/api/v1/investigations/00000000-0000-0000-0000-000000000000"
-    )
+    response = client.get("/api/v1/investigations/00000000-0000-0000-0000-000000000000")
 
     assert response.status_code == 404
     assert response.json()["error"]["code"] == "investigation_not_found"
@@ -77,7 +75,9 @@ def test_unknown_scenario_has_stable_error(client: TestClient) -> None:
         },
     ],
 )
-def test_creation_requires_exactly_one_input(client: TestClient, payload: dict[str, object]) -> None:
+def test_creation_requires_exactly_one_input(
+    client: TestClient, payload: dict[str, object]
+) -> None:
     response = client.post("/api/v1/investigations", json=payload)
 
     assert response.status_code == 422

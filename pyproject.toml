@@ -16,7 +16,7 @@ dependencies = [
 
 [dependency-groups]
 dev = [
-  "httpx>=0.28,<1",
+  "httpx2>=2,<3",
   "mypy>=1.15,<2",
   "pytest>=8.3,<9",
   "pytest-asyncio>=0.25,<1",
@@ -29,6 +29,7 @@ packages = ["src/rca_agent"]
 [tool.pytest.ini_options]
 addopts = "-ra"
 asyncio_mode = "auto"
+filterwarnings = ["error"]
 testpaths = ["tests"]
 
 [tool.ruff]
@@ -43,4 +44,3 @@ python_version = "3.11"
 strict = true
 plugins = ["pydantic.mypy"]
 packages = ["rca_agent"]
-

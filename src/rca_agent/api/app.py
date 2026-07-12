@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import logging
 from datetime import UTC, datetime
 from typing import Annotated, Any
 from uuid import UUID
@@ -16,6 +17,8 @@ from rca_agent.application.service import (
     InvestigationService,
 )
 from rca_agent.domain.models import Alert, IncidentReport, Investigation, StrictModel
+
+logger = logging.getLogger(__name__)
 
 
 class CreateInvestigationRequest(StrictModel):
@@ -79,6 +82,16 @@ def create_app() -> FastAPI:
             status.HTTP_404_NOT_FOUND,
             "scenario_not_found",
             str(exc).strip("'"),
+        )
+
+    @app.exception_handler(Exception)
+    async def internal_error(request: Request, exc: Exception) -> JSONResponse:
+        del request
+        logger.error("unhandled API error", exc_info=exc)
+        return _error_response(
+            status.HTTP_500_INTERNAL_SERVER_ERROR,
+            "internal_error",
+            "an unexpected internal error occurred",
         )
 
     @app.get("/health")

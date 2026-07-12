@@ -40,6 +40,21 @@ async def test_in_memory_source_filters_window_and_returns_copies() -> None:
 
 
 @pytest.mark.asyncio
+async def test_in_memory_source_does_not_return_another_services_evidence() -> None:
+    scenario = ScenarioRegistry.default().get("wallet-nacos-timeout")
+    source = InMemorySource("metrics", scenario.metrics)
+    unrelated_alert = scenario.alert.model_copy(update={"service": "unrelated-service"})
+    window = QueryWindow(
+        start=datetime.fromisoformat("2026-07-11T15:00:00+08:00"),
+        end=datetime.fromisoformat("2026-07-11T16:00:00+08:00"),
+    )
+
+    records = await source.search(unrelated_alert, window)
+
+    assert records == []
+
+
+@pytest.mark.asyncio
 async def test_repository_returns_an_isolated_snapshot() -> None:
     scenario = ScenarioRegistry.default().get("wallet-nacos-timeout")
     now = scenario.alert.alert_time

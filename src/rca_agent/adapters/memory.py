@@ -14,11 +14,15 @@ class InMemorySource:
         self._records = [record.model_copy(deep=True) for record in records]
 
     async def search(self, alert: Alert, window: QueryWindow) -> list[Evidence]:
-        del alert
         return [
             record.model_copy(deep=True)
             for record in self._records
             if window.start <= record.occurred_at <= window.end
+            and _matches_service(
+                record,
+                alert.service,
+                include_cross_service=self.name == "changes",
+            )
         ]
 
 
@@ -64,3 +68,15 @@ class InMemoryInvestigationRepository:
     async def get(self, investigation_id: UUID) -> Investigation | None:
         investigation = self._records.get(investigation_id)
         return investigation.model_copy(deep=True) if investigation else None
+
+
+def _matches_service(
+    record: Evidence,
+    service: str,
+    *,
+    include_cross_service: bool,
+) -> bool:
+    if include_cross_service:
+        return True
+    record_service = record.attributes.get("service") or record.attributes.get("affected_service")
+    return not isinstance(record_service, str) or record_service == service

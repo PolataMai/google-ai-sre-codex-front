@@ -3,6 +3,7 @@ from __future__ import annotations
 import asyncio
 from collections.abc import Callable, Sequence
 from datetime import datetime, timedelta
+from time import perf_counter
 
 from rca_agent.analysis.graph import DirectedGraph, correlate_evidence
 from rca_agent.analysis.logs import LogCluster, cluster_logs
@@ -17,6 +18,7 @@ from rca_agent.domain.models import (
     Investigation,
     InvestigationStatus,
     RootCauseCandidate,
+    SourceCallAudit,
     SourceError,
     TimelineEvent,
 )
@@ -58,8 +60,9 @@ class IncidentOrchestrator:
             start=alert.alert_time - timedelta(minutes=alert.window_minutes_before),
             end=alert.alert_time + timedelta(minutes=alert.window_minutes_after),
         )
-        records, source_errors = await self._collect_sources(alert, window)
+        records, source_errors, source_audits = await self._collect_sources(alert, window)
         investigation.source_errors.extend(source_errors)
+        investigation.source_audits.extend(source_audits)
 
         failed_sources = {error.source for error in source_errors}
         if {"metrics", "logs", "traces"}.issubset(failed_sources):
@@ -68,7 +71,11 @@ class IncidentOrchestrator:
             return investigation
 
         evidence = [item for items in records.values() for item in items]
-        snapshot = await self._load_graph(alert, investigation.source_errors)
+        snapshot = await self._load_graph(
+            alert,
+            investigation.source_errors,
+            investigation.source_audits,
+        )
         graph = DirectedGraph(snapshot.nodes, snapshot.edges)
         log_records = records.get("logs", [])
         clusters = cluster_logs(log_records)
@@ -124,16 +131,22 @@ class IncidentOrchestrator:
         self,
         alert: Alert,
         window: QueryWindow,
-    ) -> tuple[dict[str, list[Evidence]], list[SourceError]]:
+    ) -> tuple[dict[str, list[Evidence]], list[SourceError], list[SourceCallAudit]]:
         names = list(self._sources)
+        queried_at = self._clock()
+        started_at = perf_counter()
         results = await asyncio.gather(
             *(self._sources[name].search(alert, window) for name in names),
             return_exceptions=True,
         )
         records: dict[str, list[Evidence]] = {}
         errors: list[SourceError] = []
+        audits: list[SourceCallAudit] = []
+        duration_ms = max(0.0, (perf_counter() - started_at) * 1000)
         for name, result in zip(names, results, strict=True):
             if isinstance(result, BaseException):
+                success = False
+                result_count = 0
                 errors.append(
                     SourceError(
                         source=name,
@@ -143,16 +156,48 @@ class IncidentOrchestrator:
                     )
                 )
             else:
+                success = True
+                result_count = len(result)
                 records[name] = result
-        return records, errors
+            audits.append(
+                SourceCallAudit(
+                    source=name,
+                    query={
+                        "service": alert.service,
+                        "start": window.start.isoformat(),
+                        "end": window.end.isoformat(),
+                    },
+                    queried_at=queried_at,
+                    completed_at=self._clock(),
+                    success=success,
+                    result_count=result_count,
+                    duration_ms=duration_ms,
+                )
+            )
+        return records, errors, audits
 
     async def _load_graph(
         self,
         alert: Alert,
         errors: list[SourceError],
+        audits: list[SourceCallAudit],
     ) -> CodeGraphSnapshot:
+        queried_at = self._clock()
+        started_at = perf_counter()
         try:
-            return await self._code_graph.load(alert.service)
+            snapshot = await self._code_graph.load(alert.service)
+            audits.append(
+                SourceCallAudit(
+                    source=self._code_graph.name,
+                    query={"service": alert.service, "version": None},
+                    queried_at=queried_at,
+                    completed_at=self._clock(),
+                    success=True,
+                    result_count=len(snapshot.nodes) + len(snapshot.edges),
+                    duration_ms=max(0.0, (perf_counter() - started_at) * 1000),
+                )
+            )
+            return snapshot
         except Exception as exc:  # source boundary: record and degrade
             errors.append(
                 SourceError(
@@ -160,6 +205,17 @@ class IncidentOrchestrator:
                     code="source_unavailable",
                     message=str(exc) or exc.__class__.__name__,
                     occurred_at=self._clock(),
+                )
+            )
+            audits.append(
+                SourceCallAudit(
+                    source=self._code_graph.name,
+                    query={"service": alert.service, "version": None},
+                    queried_at=queried_at,
+                    completed_at=self._clock(),
+                    success=False,
+                    result_count=0,
+                    duration_ms=max(0.0, (perf_counter() - started_at) * 1000),
                 )
             )
             return CodeGraphSnapshot()
@@ -333,9 +389,30 @@ class IncidentOrchestrator:
         investigation: Investigation,
         candidates: Sequence[RootCauseCandidate],
         evidence: Sequence[Evidence],
-    ) -> IncidentReport | None:
+    ) -> IncidentReport:
         if not candidates:
-            return None
+            return IncidentReport(
+                investigation_id=investigation.id,
+                status=CandidateStatus.NEEDS_VERIFICATION,
+                root_cause="当前证据不足，无法确认唯一根因。",
+                causal_chain=[],
+                key_evidence=list(evidence),
+                impact={
+                    "service": investigation.alert.service,
+                    "api": investigation.alert.affected_api,
+                    "instances": investigation.alert.instances,
+                    "environment": investigation.alert.environment,
+                },
+                recommendations=["补充运行态、代码路径、变更和恢复验证证据后重新调查。"],
+                candidates=[],
+                confidence=0,
+                data_gaps=[
+                    *[f"{error.source}: {error.message}" for error in investigation.source_errors],
+                    "no evidence-backed root-cause candidate",
+                ],
+                generated_at=self._clock(),
+                audit=self._report_audit(investigation, evidence),
+            )
         primary = candidates[0]
         evidence_by_id = {item.id: item for item in evidence}
         key_ids = list(
@@ -415,12 +492,23 @@ class IncidentOrchestrator:
             confidence=primary.confidence,
             data_gaps=[f"{error.source}: {error.message}" for error in investigation.source_errors],
             generated_at=self._clock(),
-            audit={
-                "evidence_count": len(evidence),
-                "source_error_count": len(investigation.source_errors),
-                "read_only": True,
-            },
+            audit=self._report_audit(investigation, evidence),
         )
+
+    def _report_audit(
+        self,
+        investigation: Investigation,
+        evidence: Sequence[Evidence],
+    ) -> dict[str, object]:
+        return {
+            "evidence_count": len(evidence),
+            "source_error_count": len(investigation.source_errors),
+            "source_call_count": len(investigation.source_audits),
+            "source_calls": [
+                audit.model_dump(mode="json") for audit in investigation.source_audits
+            ],
+            "read_only": True,
+        }
 
 
 def _evidence_by_id(evidence: Sequence[Evidence], evidence_id: str) -> Evidence:

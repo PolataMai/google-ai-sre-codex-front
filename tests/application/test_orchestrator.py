@@ -41,6 +41,16 @@ async def test_orchestrator_confirms_demo_root_cause_and_builds_closed_report() 
         EvidenceKind.VERIFICATION,
     }
     assert investigation.candidates[-1].status == CandidateStatus.RULED_OUT
+    assert {audit.source for audit in investigation.source_audits} == {
+        "metrics",
+        "logs",
+        "traces",
+        "changes",
+        "verifications",
+        "demo-code-graph",
+    }
+    assert all(audit.query and audit.queried_at for audit in investigation.source_audits)
+    assert all(audit.success for audit in investigation.source_audits)
 
 
 @pytest.mark.asyncio
@@ -55,6 +65,11 @@ async def test_partial_source_failure_is_audited_without_losing_the_investigatio
     assert investigation.source_errors[0].source == "metrics"
     assert investigation.report is not None
     assert "metrics: source unavailable" in investigation.report.data_gaps
+    metrics_audit = next(
+        audit for audit in investigation.source_audits if audit.source == "metrics"
+    )
+    assert metrics_audit.success is False
+    assert metrics_audit.result_count == 0
 
 
 @pytest.mark.asyncio
@@ -87,6 +102,26 @@ async def test_service_persists_investigations_and_reports() -> None:
 
     assert loaded.id == created.id
     assert report.investigation_id == created.id
+
+
+@pytest.mark.asyncio
+async def test_no_candidate_returns_an_inconclusive_report_instead_of_guessing() -> None:
+    scenario = ScenarioRegistry.default().get("wallet-nacos-timeout")
+    alert_without_matching_evidence = scenario.alert.model_copy(
+        update={"alert_time": datetime.fromisoformat("2026-07-14T15:20:30+08:00")}
+    )
+
+    investigation = await _orchestrator(
+        InMemoryEvidenceSources.from_scenario(scenario)
+    ).investigate(alert_without_matching_evidence)
+
+    assert investigation.status == InvestigationStatus.COMPLETED
+    assert investigation.candidates == []
+    assert investigation.report is not None
+    assert investigation.report.status == CandidateStatus.NEEDS_VERIFICATION
+    assert investigation.report.confidence == 0
+    assert "无法确认" in investigation.report.root_cause
+    assert "no evidence-backed root-cause candidate" in investigation.report.data_gaps
 
 
 @pytest.mark.asyncio

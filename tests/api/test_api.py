@@ -1,4 +1,5 @@
 from collections.abc import Iterator
+from unittest.mock import AsyncMock
 
 import pytest
 from fastapi.testclient import TestClient
@@ -55,6 +56,23 @@ def test_unknown_scenario_has_stable_error(client: TestClient) -> None:
 
     assert response.status_code == 404
     assert response.json()["error"]["code"] == "scenario_not_found"
+
+
+def test_unknown_internal_error_is_stable_and_does_not_leak_details() -> None:
+    app = create_app()
+    app.state.investigation_service.create = AsyncMock(
+        side_effect=RuntimeError("secret database password")
+    )
+
+    with TestClient(app, raise_server_exceptions=False) as test_client:
+        response = test_client.post(
+            "/api/v1/investigations",
+            json={"scenario_id": "wallet-nacos-timeout"},
+        )
+
+    assert response.status_code == 500
+    assert response.json()["error"]["code"] == "internal_error"
+    assert "secret" not in response.text
 
 
 @pytest.mark.parametrize(

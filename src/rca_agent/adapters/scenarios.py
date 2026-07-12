@@ -132,6 +132,7 @@ Caused by: org.yaml.snakeyaml.parser.ParserException: expected <block end>, but 
                 "value": 0.1,
                 "phase": "recovered",
                 "api": "/wallet/redeem",
+                "service": "wallet-service",
             },
             "demo://prometheus/error-rate-recovered",
         ),
@@ -141,7 +142,13 @@ Caused by: org.yaml.snakeyaml.parser.ParserException: expected <block end>, but 
             "demo-prometheus",
             "2026-07-11T15:20:16+08:00",
             "database active connections remained within normal range",
-            {"metric": "db_active_connections", "value": 22, "limit": 100, "state": "normal"},
+            {
+                "metric": "db_active_connections",
+                "value": 22,
+                "limit": 100,
+                "state": "normal",
+                "service": "wallet-service",
+            },
             "demo://prometheus/db-connections",
         ),
     ]
@@ -178,6 +185,7 @@ Caused by: org.yaml.snakeyaml.parser.ParserException: expected <block end>, but 
                 "instance": "wallet-v2-1",
                 "version": "wallet-v2",
                 "error": True,
+                "service": "wallet-service",
                 "first_error_span": "channel-router.selectChannel",
                 "path": [
                     "gateway",
@@ -200,6 +208,7 @@ Caused by: org.yaml.snakeyaml.parser.ParserException: expected <block end>, but 
                 "instance": "wallet-v1-control",
                 "version": "wallet-v1",
                 "error": False,
+                "service": "wallet-service",
                 "path": [
                     "gateway",
                     "wallet-service.redeem",
@@ -255,6 +264,7 @@ Caused by: org.yaml.snakeyaml.parser.ParserException: expected <block end>, but 
             {
                 "check": "compare_instances",
                 "outcome": "supports",
+                "service": "wallet-service",
                 "control_instance": "wallet-v1-control",
                 "affected_instances": ["wallet-v2-1", "wallet-v2-2", "wallet-v2-3"],
             },
@@ -270,6 +280,7 @@ Caused by: org.yaml.snakeyaml.parser.ParserException: expected <block end>, but 
                 "check": "rollback_result",
                 "outcome": "supports",
                 "result": "recovered",
+                "service": "wallet-service",
                 "rollback_at": "2026-07-11T15:30:42+08:00",
                 "config_key": "wallet.channel.routing",
                 "error_rate_before": 35.0,

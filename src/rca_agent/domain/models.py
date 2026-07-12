@@ -112,6 +112,19 @@ class SourceError(StrictModel):
     _timezone = field_validator("occurred_at")(_require_timezone)
 
 
+class SourceCallAudit(StrictModel):
+    source: str
+    query: dict[str, Any] = Field(default_factory=dict)
+    queried_at: datetime
+    completed_at: datetime
+    success: bool
+    result_count: int = Field(ge=0)
+    duration_ms: float = Field(ge=0)
+
+    _queried_timezone = field_validator("queried_at")(_require_timezone)
+    _completed_timezone = field_validator("completed_at")(_require_timezone)
+
+
 class ScoreBreakdown(StrictModel):
     temporal: int = Field(default=0, ge=0, le=20)
     trace: int = Field(default=0, ge=0, le=20)
@@ -177,6 +190,7 @@ class Investigation(StrictModel):
     candidates: list[RootCauseCandidate] = Field(default_factory=list)
     report: IncidentReport | None = None
     source_errors: list[SourceError] = Field(default_factory=list)
+    source_audits: list[SourceCallAudit] = Field(default_factory=list)
 
     _created_timezone = field_validator("created_at")(_require_timezone)
     _updated_timezone = field_validator("updated_at")(_require_timezone)

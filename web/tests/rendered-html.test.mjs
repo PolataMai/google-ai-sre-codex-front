@@ -1,11 +1,127 @@
+/* eslint-disable react-hooks/refs -- the DOM harness passes an opaque focus-return ref to the drawer. */
 import assert from "node:assert/strict";
-import { access, readFile, readdir } from "node:fs/promises";
+import { access, readFile } from "node:fs/promises";
 import test from "node:test";
+import { act, createElement, Fragment, useRef, useState } from "react";
+import { createRoot } from "react-dom/client";
+import { Window } from "happy-dom";
+import { ChangeManagementPage } from "../app/ChangeManagementPage.tsx";
+import { ChangeDetailDrawer } from "../app/components/ChangeDetailDrawer.tsx";
+import { MOCK_CHANGES } from "../app/change-source.ts";
 
-const developmentPreviewMeta =
-  /<meta(?=[^>]*\bname=["']codex-preview["'])(?=[^>]*\bcontent=["']development["'])[^>]*>/i;
 const templateRoot = new URL("../", import.meta.url);
 const previewRoot = new URL("../app/_sites-preview/", import.meta.url);
+
+globalThis.IS_REACT_ACT_ENVIRONMENT = true;
+
+function deferred() {
+  let resolve;
+  let reject;
+  const promise = new Promise((onResolve, onReject) => {
+    resolve = onResolve;
+    reject = onReject;
+  });
+
+  return { promise, resolve, reject };
+}
+
+function installDom() {
+  const window = new Window({ url: "http://localhost/" });
+  const originals = new Map();
+  const globals = {
+    window,
+    document: window.document,
+    navigator: window.navigator,
+    Node: window.Node,
+    Element: window.Element,
+    HTMLElement: window.HTMLElement,
+    HTMLButtonElement: window.HTMLButtonElement,
+    Event: window.Event,
+    MouseEvent: window.MouseEvent,
+    KeyboardEvent: window.KeyboardEvent,
+    MutationObserver: window.MutationObserver,
+    getComputedStyle: window.getComputedStyle.bind(window),
+  };
+
+  for (const [name, value] of Object.entries(globals)) {
+    originals.set(name, Object.getOwnPropertyDescriptor(globalThis, name));
+    Object.defineProperty(globalThis, name, {
+      configurable: true,
+      writable: true,
+      value,
+    });
+  }
+
+  const container = window.document.createElement("div");
+  window.document.body.append(container);
+
+  return {
+    container,
+    window,
+    restore() {
+      window.close();
+      for (const [name, descriptor] of originals) {
+        if (descriptor) {
+          Object.defineProperty(globalThis, name, descriptor);
+        } else {
+          Reflect.deleteProperty(globalThis, name);
+        }
+      }
+    },
+  };
+}
+
+async function mount(element) {
+  const dom = installDom();
+  const root = createRoot(dom.container);
+  await act(async () => {
+    root.render(element);
+  });
+
+  return {
+    ...dom,
+    async unmount() {
+      await act(async () => {
+        root.unmount();
+      });
+      dom.restore();
+    },
+  };
+}
+
+function searchResult(records, sourceHealth = {}) {
+  return {
+    records,
+    syncedAt: "2026-07-15T09:35:00+08:00",
+    sourceHealth: {
+      release: "healthy",
+      config: "healthy",
+      database: "healthy",
+      ...sourceHealth,
+    },
+  };
+}
+
+function DrawerHarness({ record, onClose = () => {} }) {
+  const [open, setOpen] = useState(true);
+  const triggerRef = useRef(null);
+
+  return createElement(
+    Fragment,
+    null,
+    createElement("button", { ref: triggerRef, type: "button" }, "打开详情"),
+    open
+      ? createElement(ChangeDetailDrawer, {
+          record,
+          returnFocusRef: triggerRef,
+          onClose() {
+            setOpen(false);
+            onClose();
+          },
+        })
+      : null,
+  );
+}
 
 async function render() {
   const workerUrl = new URL("../dist/server/index.js", import.meta.url);
@@ -28,60 +144,278 @@ async function render() {
   );
 }
 
-test("server-renders the starter loading skeleton", async () => {
+test("server-renders the change management product shell", async () => {
   const response = await render();
   assert.equal(response.status, 200);
   assert.match(response.headers.get("content-type") ?? "", /^text\/html\b/i);
 
   const html = await response.text();
-  assert.match(html, developmentPreviewMeta);
-  assert.match(html, /<title>Your site is taking shape<\/title>/i);
-  assert.match(html, /Codex is working/);
-  assert.match(html, /Your site is taking shape/);
-  assert.match(html, /Codex is building the first version/);
-  assert.match(html, /react-loading-skeleton/);
-  assert.match(html, /role="status"/);
+  assert.match(html, /<title>变更中心 · OpsPilot<\/title>/i);
+  assert.match(html, /<nav[^>]*aria-label="主导航"/i);
+  assert.match(html, /<form[^>]*aria-label="变更查询"/i);
+  assert.match(html, />项目</);
+  assert.match(html, />时间范围</);
+  assert.match(html, />关键词</);
+  assert.match(html, />变更类型</);
+  assert.match(html, />环境</);
+  assert.match(html, />风险等级</);
+  assert.match(html, />状态</);
+  assert.match(html, /role="status"/i);
+  assert.match(html, /aria-live="polite"/i);
+  assert.match(html, /正在查询变更记录/);
+  assert.doesNotMatch(html, /codex-preview/i);
+  assert.doesNotMatch(html, /Your site is taking shape/i);
 });
 
-test("keeps the loading skeleton scoped and disposable", async () => {
-  const [preview, css, page, layout, packageJson, files] = await Promise.all([
-    readFile(new URL("SkeletonPreview.tsx", previewRoot), "utf8"),
-    readFile(new URL("preview.css", previewRoot), "utf8"),
+test("removes the disposable starter preview infrastructure", async () => {
+  const [page, layout] = await Promise.all([
     readFile(new URL("../app/page.tsx", import.meta.url), "utf8"),
     readFile(new URL("../app/layout.tsx", import.meta.url), "utf8"),
-    readFile(new URL("../package.json", import.meta.url), "utf8"),
-    readdir(previewRoot),
   ]);
 
-  assert.deepEqual(files.sort(), ["SkeletonPreview.tsx", "preview.css"]);
-  assert.match(preview, /from "react-loading-skeleton"/);
-  assert.match(preview, /baseColor="#eceae7"/);
-  assert.match(preview, /highlightColor="#f9f8f6"/);
-  assert.match(preview, /duration=\{2\.8\}/);
-  assert.match(preview, /sites-skeleton-search-placeholder/);
-  assert.match(packageJson, /"react-loading-skeleton": "3\.5\.0"/);
+  assert.doesNotMatch(page, /codex-preview|Your site is taking shape|_sites-preview/);
+  assert.doesNotMatch(layout, /codex-preview|Your site is taking shape|_sites-preview/);
+  await assert.rejects(access(previewRoot));
+  await assert.rejects(access(new URL("public/_sites-preview", templateRoot)));
+});
 
-  const shellIndex = preview.indexOf('className="sites-skeleton-shell"');
-  const statusIndex = preview.indexOf('className="sites-skeleton-status"');
-  assert.ok(shellIndex >= 0 && statusIndex > shellIndex);
-  assert.match(css, /position:\s*fixed/);
-  assert.match(css, /inset:\s*0/);
-  assert.match(css, /opacity:\s*0\.52/);
-  assert.match(css, /prefers-reduced-motion:\s*reduce/);
-  assert.doesNotMatch(css, /#020617|canvas|pets|progress/i);
-  assert.doesNotMatch(
-    preview,
-    /loading-spinner|status-mark|status-progress|canvas|cookie|random/i,
+test("a failed refresh does not present stale result metadata as current", async () => {
+  const requests = [];
+  const adapter = {
+    search(query) {
+      const request = deferred();
+      requests.push({ query, request });
+      return request.promise;
+    },
+  };
+  const mounted = await mount(createElement(ChangeManagementPage, { adapter }));
+
+  try {
+    assert.equal(requests.length, 1);
+    await act(async () => {
+      requests[0].request.resolve({
+        ...searchResult([MOCK_CHANGES[0]]),
+      });
+      await requests[0].request.promise;
+    });
+    assert.match(mounted.container.textContent, /数据已同步/);
+    assert.match(mounted.container.textContent, /1 条记录/);
+
+    const project = mounted.container.querySelector("select");
+    assert.ok(project);
+    await act(async () => {
+      project.value = "支付平台";
+      project.dispatchEvent(new mounted.window.Event("change", { bubbles: true }));
+    });
+    assert.equal(requests.length, 2);
+
+    await act(async () => {
+      requests[1].request.reject(new Error("source unavailable"));
+      await requests[1].request.promise.catch(() => {});
+    });
+
+    assert.match(mounted.container.textContent, /同步失败/);
+    assert.doesNotMatch(mounted.container.textContent, /数据已同步/);
+    assert.doesNotMatch(mounted.container.textContent, /1 条记录/);
+  } finally {
+    await mounted.unmount();
+  }
+});
+
+test("ignores an older response that settles after the current query", async () => {
+  const requests = [];
+  const adapter = {
+    search(query) {
+      const request = deferred();
+      requests.push({ query, request });
+      return request.promise;
+    },
+  };
+  const mounted = await mount(createElement(ChangeManagementPage, { adapter }));
+
+  try {
+    const project = mounted.container.querySelector("select");
+    assert.ok(project);
+    await act(async () => {
+      project.value = "支付平台";
+      project.dispatchEvent(new mounted.window.Event("change", { bubbles: true }));
+    });
+    assert.equal(requests.length, 2);
+
+    await act(async () => {
+      requests[1].request.resolve(searchResult([MOCK_CHANGES[0]]));
+      await requests[1].request.promise;
+    });
+    assert.match(mounted.container.textContent, new RegExp(MOCK_CHANGES[0].title));
+
+    await act(async () => {
+      requests[0].request.resolve(searchResult([MOCK_CHANGES[2]]));
+      await requests[0].request.promise;
+    });
+    assert.match(mounted.container.textContent, new RegExp(MOCK_CHANGES[0].title));
+    assert.doesNotMatch(mounted.container.textContent, new RegExp(MOCK_CHANGES[2].title));
+  } finally {
+    await mounted.unmount();
+  }
+});
+
+test("renders empty, partial-source, failure, and retry states from injected adapters", async () => {
+  const empty = await mount(
+    createElement(ChangeManagementPage, {
+      adapter: { search: async () => searchResult([]) },
+    }),
+  );
+  try {
+    assert.match(empty.container.textContent, /没有匹配的变更记录/);
+  } finally {
+    await empty.unmount();
+  }
+
+  const partial = await mount(
+    createElement(ChangeManagementPage, {
+      adapter: {
+        search: async () => searchResult([MOCK_CHANGES[0]], { config: "unavailable" }),
+      },
+    }),
+  );
+  try {
+    assert.match(partial.container.textContent, /部分数据源暂不可用/);
+    assert.match(partial.container.textContent, /配置变更暂未返回/);
+  } finally {
+    await partial.unmount();
+  }
+
+  let calls = 0;
+  const retrying = await mount(
+    createElement(ChangeManagementPage, {
+      adapter: {
+        async search() {
+          calls += 1;
+          if (calls === 1) {
+            throw new Error("offline");
+          }
+          return searchResult([MOCK_CHANGES[0]]);
+        },
+      },
+    }),
+  );
+  try {
+    assert.match(retrying.container.textContent, /暂时无法查询变更/);
+    assert.doesNotMatch(retrying.container.textContent, /数据已同步/);
+    const retryButton = Array.from(retrying.container.querySelectorAll("button")).find(
+      (button) => button.textContent === "重新加载",
+    );
+    assert.ok(retryButton);
+    await act(async () => {
+      retryButton.click();
+    });
+    assert.equal(calls, 2);
+    assert.match(retrying.container.textContent, new RegExp(MOCK_CHANGES[0].title));
+  } finally {
+    await retrying.unmount();
+  }
+});
+
+test("drawer renders every source plugin and keeps keyboard focus contained", async () => {
+  const variants = [
+    [MOCK_CHANGES.find((record) => record.sourceType === "release"), ["变更前版本", "目标版本", "构建号", "提交摘要", "部署策略", "实例完成度", "持续时间"]],
+    [MOCK_CHANGES.find((record) => record.sourceType === "config"), ["配置键", "命名空间", "变更前值", "变更后值", "作用范围", "热更新"]],
+    [MOCK_CHANGES.find((record) => record.sourceType === "database"), ["数据库", "Schema", "对象", "SQL 类型", "SQL 摘要", "执行时长", "影响行数", "审核单号"]],
+  ];
+
+  for (const [record, labels] of variants) {
+    assert.ok(record);
+    const mounted = await mount(createElement(DrawerHarness, { record }));
+    try {
+      for (const label of labels) {
+        assert.match(mounted.container.textContent, new RegExp(label));
+      }
+    } finally {
+      await mounted.unmount();
+    }
+  }
+
+  let closeCalls = 0;
+  const mounted = await mount(
+    createElement(DrawerHarness, {
+      record: MOCK_CHANGES[0],
+      onClose: () => {
+        closeCalls += 1;
+      },
+    }),
+  );
+  try {
+    const trigger = Array.from(mounted.container.querySelectorAll("button")).find(
+      (button) => button.textContent === "打开详情",
+    );
+    const close = mounted.container.querySelector('[aria-label="关闭变更详情"]');
+    const copy = Array.from(mounted.container.querySelectorAll("button")).find(
+      (button) => button.textContent === "复制编号",
+    );
+    assert.ok(trigger);
+    assert.ok(close);
+    assert.ok(copy);
+    assert.equal(mounted.window.document.activeElement, close);
+
+    copy.focus();
+    copy.dispatchEvent(
+      new mounted.window.KeyboardEvent("keydown", { key: "Tab", bubbles: true, cancelable: true }),
+    );
+    assert.equal(mounted.window.document.activeElement, close);
+
+    close.focus();
+    close.dispatchEvent(
+      new mounted.window.KeyboardEvent("keydown", {
+        key: "Tab",
+        shiftKey: true,
+        bubbles: true,
+        cancelable: true,
+      }),
+    );
+    assert.equal(mounted.window.document.activeElement, copy);
+
+    await act(async () => {
+      mounted.window.document.dispatchEvent(
+        new mounted.window.KeyboardEvent("keydown", {
+          key: "Escape",
+          bubbles: true,
+          cancelable: true,
+        }),
+      );
+    });
+    assert.equal(closeCalls, 1);
+    assert.equal(mounted.container.querySelector('[role="dialog"]'), null);
+    assert.equal(mounted.window.document.activeElement, trigger);
+  } finally {
+    await mounted.unmount();
+  }
+});
+
+test("a changed time range is removable from the active filter list", async () => {
+  const mounted = await mount(
+    createElement(ChangeManagementPage, {
+      adapter: { search: async () => searchResult([]) },
+    }),
   );
 
-  assert.match(page, /export const metadata:\s*Metadata/);
-  assert.match(page, /"codex-preview": "development"/);
-  assert.match(page, /<SkeletonPreview \/>/);
-  assert.match(layout, /title:\s*"Starter Project"/);
-  assert.doesNotMatch(layout, /codex-preview|_sites-preview|themeColor|\bViewport\b/);
-  assert.doesNotMatch(css, /(^|\s)(html|body)\s*\{/m);
+  try {
+    const range = mounted.container.querySelectorAll("select")[1];
+    assert.ok(range);
+    await act(async () => {
+      range.value = "24h";
+      range.dispatchEvent(new mounted.window.Event("change", { bubbles: true }));
+    });
 
-  await assert.rejects(
-    access(new URL("public/_sites-preview", templateRoot)),
-  );
+    const rangeChip = Array.from(mounted.container.querySelectorAll("button")).find((button) =>
+      button.textContent?.includes("时间：最近 24 小时"),
+    );
+    assert.ok(rangeChip);
+
+    await act(async () => {
+      rangeChip.click();
+    });
+    assert.equal(range.value, "7d");
+  } finally {
+    await mounted.unmount();
+  }
 });

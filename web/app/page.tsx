@@ -1,15 +1,11 @@
 import type { Metadata } from "next";
-import { SkeletonPreview } from "./_sites-preview/SkeletonPreview";
+import { ChangeManagementPage } from "./ChangeManagementPage";
 
 export const metadata: Metadata = {
-  title: "Your site is taking shape",
-  description:
-    "Codex is building the first version. It’ll appear here automatically when it’s ready.",
-  other: {
-    "codex-preview": "development",
-  },
+  title: "变更中心 · OpsPilot",
+  description: "统一查询发布、配置和数据库变更，快速还原每一次生产变化。",
 };
 
 export default function Home() {
-  return <SkeletonPreview />;
+  return <ChangeManagementPage />;
 }

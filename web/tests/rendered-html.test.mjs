@@ -133,18 +133,20 @@ function DrawerHarness({ record, onClose = () => {} }) {
   );
 }
 
-async function render() {
+const DEFAULT_RENDER_HEADERS = {
+  accept: "text/html",
+  "x-forwarded-host": "changes.opspilot.example",
+  "x-forwarded-proto": "https",
+};
+
+async function render(headers = DEFAULT_RENDER_HEADERS) {
   const workerUrl = new URL("../dist/server/index.js", import.meta.url);
   workerUrl.searchParams.set("test", `${process.pid}-${Date.now()}`);
   const { default: worker } = await import(workerUrl.href);
 
   return worker.fetch(
     new Request("https://change-center.example/", {
-      headers: {
-        accept: "text/html",
-        "x-forwarded-host": "changes.opspilot.example",
-        "x-forwarded-proto": "https",
-      },
+      headers,
     }),
     {
       ASSETS: {
@@ -157,6 +159,34 @@ async function render() {
     },
   );
 }
+
+test("malformed metadata headers fall back to safe absolute origins", async () => {
+  const hostFallbackResponse = await render({
+    accept: "text/html",
+    host: "safe.opspilot.example",
+    "x-forwarded-host": "[",
+    "x-forwarded-proto": "javascript",
+  });
+  assert.equal(hostFallbackResponse.status, 200);
+  assert.match(
+    await hostFallbackResponse.text(),
+    /<meta property="og:image" content="https:\/\/safe\.opspilot\.example\/og\.png"\/>/i,
+  );
+
+  const localFallbackResponse = await render({
+    accept: "text/html",
+    host: "attacker.example/path",
+    "x-forwarded-host": "user@example.net",
+    "x-forwarded-proto": "ftp",
+  });
+  assert.equal(localFallbackResponse.status, 200);
+  const localFallbackHtml = await localFallbackResponse.text();
+  assert.match(
+    localFallbackHtml,
+    /<meta property="og:image" content="http:\/\/localhost\/og\.png"\/>/i,
+  );
+  assert.doesNotMatch(localFallbackHtml, /attacker\.example|example\.net|ftp:/i);
+});
 
 test("server-renders the change management product shell", async () => {
   const response = await render();

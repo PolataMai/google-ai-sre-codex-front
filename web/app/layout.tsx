@@ -13,24 +13,48 @@ const geistMono = Geist_Mono({
   subsets: ["latin"],
 });
 
-export async function generateMetadata(): Promise<Metadata> {
-  const requestHeaders = await headers();
-  const forwardedHost = requestHeaders
-    .get("x-forwarded-host")
-    ?.split(",")[0]
-    ?.trim();
-  const host = forwardedHost || requestHeaders.get("host") || "localhost";
-  const forwardedProtocol = requestHeaders
-    .get("x-forwarded-proto")
-    ?.split(",")[0]
-    ?.trim();
+function firstHeaderValue(value: string | null) {
+  return value?.split(",")[0]?.trim() || null;
+}
+
+function originFromHost(host: string | null, forwardedProtocol: string | null) {
+  if (!host || /[\\/@?#]/.test(host)) {
+    return null;
+  }
+
+  const normalizedHost = host.toLowerCase();
+  const isLocalHost =
+    normalizedHost === "localhost" ||
+    normalizedHost.startsWith("localhost:") ||
+    normalizedHost === "127.0.0.1" ||
+    normalizedHost.startsWith("127.0.0.1:") ||
+    normalizedHost === "[::1]" ||
+    normalizedHost.startsWith("[::1]:");
   const protocol =
     forwardedProtocol === "http" || forwardedProtocol === "https"
       ? forwardedProtocol
-      : host.startsWith("localhost") || host.startsWith("127.0.0.1")
+      : isLocalHost
         ? "http"
         : "https";
-  const metadataBase = new URL(`${protocol}://${host}`);
+
+  try {
+    const origin = new URL(`${protocol}://${host}`);
+    return origin.pathname === "/" && !origin.username && !origin.password ? origin : null;
+  } catch {
+    return null;
+  }
+}
+
+export async function generateMetadata(): Promise<Metadata> {
+  const requestHeaders = await headers();
+  const forwardedProtocol = firstHeaderValue(requestHeaders.get("x-forwarded-proto"));
+  const metadataBase =
+    originFromHost(
+      firstHeaderValue(requestHeaders.get("x-forwarded-host")),
+      forwardedProtocol,
+    ) ??
+    originFromHost(firstHeaderValue(requestHeaders.get("host")), forwardedProtocol) ??
+    new URL("http://localhost");
   const socialImage = new URL("/og.png", metadataBase).toString();
 
   return {

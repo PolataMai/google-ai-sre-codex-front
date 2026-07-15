@@ -53,7 +53,7 @@
 
 - [ ] **Step 1: Initialize the isolated web surface**
 
-Run the bundled Sites initializer with `$(git rev-parse --show-toplevel)/web` as its target so execution stays inside the active isolated worktree. Retain the install session until `npm ci` completes, then start `npm run dev` in `web/`, retain that session, and open the exact Local URL once in Codex.
+Run the bundled Sites initializer with `$(git rev-parse --show-toplevel)/web` as its target so execution stays inside the active isolated worktree. Retain the install session until `npm ci` completes. When this task runs in a delegated/background thread, do not open a browser preview; after Task 1 review passes, the visible primary thread starts `npm run dev`, retains that session, and opens the exact Local URL once in Codex.
 
 - [ ] **Step 2: Write failing query tests**
 

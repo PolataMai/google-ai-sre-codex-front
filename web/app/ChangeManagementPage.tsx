@@ -236,8 +236,16 @@ export function ChangeManagementPage({
               aria-busy="true"
               aria-atomic="true"
             >
-              <span aria-hidden="true" />
-              <p>正在查询变更记录</p>
+              <div className="change-loading__intro" aria-hidden="true">
+                <span />
+                <span />
+              </div>
+              <div className="change-loading__skeleton" aria-hidden="true">
+                <span />
+                <span />
+                <span />
+              </div>
+              <p className="sr-only">正在查询变更记录</p>
             </div>
           ) : error ? (
             <div className="change-error" role="alert">

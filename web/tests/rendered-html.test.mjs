@@ -114,7 +114,12 @@ function DrawerHarness({ record, onClose = () => {} }) {
   return createElement(
     Fragment,
     null,
-    createElement("button", { ref: triggerRef, type: "button" }, "打开详情"),
+    createElement("aside", { className: "sidebar" }),
+    createElement(
+      "main",
+      { id: "change-main" },
+      createElement("button", { ref: triggerRef, type: "button" }, "打开详情"),
+    ),
     open
       ? createElement(ChangeDetailDrawer, {
           record,
@@ -156,6 +161,8 @@ test("server-renders the change management product shell", async () => {
 
   const html = await response.text();
   assert.match(html, /<title>变更中心 · OpsPilot<\/title>/i);
+  assert.match(html, /class="change-shell"/i);
+  assert.match(html, /class="sidebar"/i);
   assert.match(html, /<nav[^>]*aria-label="主导航"/i);
   assert.match(html, /<form[^>]*aria-label="变更查询"/i);
   assert.match(html, />项目</);
@@ -170,6 +177,37 @@ test("server-renders the change management product shell", async () => {
   assert.match(html, /正在查询变更记录/);
   assert.doesNotMatch(html, /codex-preview/i);
   assert.doesNotMatch(html, /Your site is taking shape/i);
+});
+
+test("defines the structural hooks, metadata, and responsive accessibility contract", async () => {
+  const [page, timeline, drawer, layout, stylesheet] = await Promise.all([
+    readFile(new URL("../app/ChangeManagementPage.tsx", import.meta.url), "utf8"),
+    readFile(new URL("../app/components/ChangeTimeline.tsx", import.meta.url), "utf8"),
+    readFile(new URL("../app/components/ChangeDetailDrawer.tsx", import.meta.url), "utf8"),
+    readFile(new URL("../app/layout.tsx", import.meta.url), "utf8"),
+    readFile(new URL("../app/globals.css", import.meta.url), "utf8"),
+  ]);
+
+  assert.match(page, /className="change-shell"/);
+  assert.match(page, /className="sidebar"/);
+  assert.match(page, /aria-live="polite"/);
+  assert.match(timeline, /className="change-timeline"/);
+  assert.match(drawer, /className="detail-drawer"/);
+  assert.match(layout, /title: "变更中心 · OpsPilot"/);
+  assert.match(layout, /description: "统一查询发布、配置和数据库变更，快速还原每一次生产变化。"/);
+  assert.match(layout, /<html lang="zh-CN">/);
+  assert.doesNotMatch(layout, /openGraph|twitter/i);
+  assert.match(stylesheet, /--sidebar-width:\s*232px/);
+  assert.match(stylesheet, /--drawer-width:\s*520px/);
+  assert.match(stylesheet, /--database:\s*#9a4f08/);
+  assert.match(stylesheet, /\.change-filter__control input::placeholder\s*{[^}]*color:\s*var\(--text-muted\)/s);
+  assert.match(stylesheet, /@media\s*\(max-width:\s*1100px\)/);
+  assert.match(stylesheet, /@media\s*\(max-width:\s*720px\)/);
+  assert.match(stylesheet, /min-height:\s*44px/);
+  assert.match(stylesheet, /\.detail-drawer\s*{[^}]*width:\s*100%/s);
+  assert.match(stylesheet, /:focus-visible/);
+  assert.match(stylesheet, /@media\s*\(prefers-reduced-motion:\s*reduce\)/);
+  assert.match(stylesheet, /animation:\s*none\s*!important/);
 });
 
 test("removes the disposable starter preview infrastructure", async () => {
@@ -428,6 +466,9 @@ test("drawer renders every source plugin and keeps keyboard focus contained", as
     assert.ok(close);
     assert.ok(copy);
     assert.equal(mounted.window.document.activeElement, close);
+    assert.equal(mounted.window.document.body.style.overflow, "hidden");
+    assert.equal(mounted.container.querySelector(".sidebar").inert, true);
+    assert.equal(mounted.container.querySelector("#change-main").inert, true);
 
     copy.focus();
     copy.dispatchEvent(
@@ -457,6 +498,9 @@ test("drawer renders every source plugin and keeps keyboard focus contained", as
     });
     assert.equal(closeCalls, 1);
     assert.equal(mounted.container.querySelector('[role="dialog"]'), null);
+    assert.equal(mounted.window.document.body.style.overflow, "");
+    assert.equal(mounted.container.querySelector(".sidebar").inert, false);
+    assert.equal(mounted.container.querySelector("#change-main").inert, false);
     assert.equal(mounted.window.document.activeElement, trigger);
   } finally {
     await mounted.unmount();

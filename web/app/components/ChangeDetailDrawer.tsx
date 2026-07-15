@@ -128,6 +128,15 @@ export function ChangeDetailDrawer({
   useEffect(() => {
     const fallbackFocus = document.activeElement instanceof HTMLElement ? document.activeElement : null;
     const returnFocus = returnFocusRef.current ?? fallbackFocus;
+    const previousBodyOverflow = document.body.style.overflow;
+    const backgroundRegions = Array.from(
+      document.querySelectorAll<HTMLElement>(".sidebar, #change-main"),
+    ).map((element) => ({ element, inert: element.inert }));
+
+    document.body.style.overflow = "hidden";
+    for (const { element } of backgroundRegions) {
+      element.inert = true;
+    }
     closeButtonRef.current?.focus();
 
     function handleKeyDown(event: KeyboardEvent) {
@@ -167,6 +176,10 @@ export function ChangeDetailDrawer({
 
     return () => {
       document.removeEventListener("keydown", handleKeyDown);
+      document.body.style.overflow = previousBodyOverflow;
+      for (const { element, inert } of backgroundRegions) {
+        element.inert = inert;
+      }
       returnFocus?.focus();
     };
   }, [onClose, returnFocusRef]);

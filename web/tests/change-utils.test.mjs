@@ -40,3 +40,37 @@ test("derives summary metrics from the filtered records", () => {
   assert.equal(summary.highRisk, MOCK_CHANGES.filter((item) => item.riskLevel === "high").length);
   assert.equal(summary.failedOrRolledBack, MOCK_CHANGES.filter((item) => ["failed", "rolled_back"].includes(item.status)).length);
 });
+
+test("filters records by status", () => {
+  const result = filterChanges(MOCK_CHANGES, {
+    project: "all",
+    range: "30d",
+    keyword: "",
+    sourceTypes: [], environments: [], risks: [], statuses: ["rolled_back"],
+  });
+  assert.ok(result.length > 0);
+  assert.ok(result.every((item) => item.status === "rolled_back"));
+});
+
+test("anchors date ranges to the newest record timestamp", () => {
+  const newestTimestamp = Math.max(...MOCK_CHANGES.map((item) => new Date(item.occurredAt).getTime()));
+
+  const ranges = [
+    ["24h", 24 * 60 * 60 * 1_000],
+    ["7d", 7 * 24 * 60 * 60 * 1_000],
+  ];
+
+  for (const [range, rangeMilliseconds] of ranges) {
+    const result = filterChanges(MOCK_CHANGES, {
+      project: "all",
+      range,
+      keyword: "",
+      sourceTypes: [], environments: [], risks: [], statuses: [],
+    });
+    const expectedIds = MOCK_CHANGES
+      .filter((item) => new Date(item.occurredAt).getTime() >= newestTimestamp - rangeMilliseconds)
+      .map((item) => item.id);
+
+    assert.deepEqual(result.map((item) => item.id), expectedIds);
+  }
+});

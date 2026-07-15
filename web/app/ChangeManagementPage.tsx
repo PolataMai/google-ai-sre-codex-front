@@ -40,6 +40,12 @@ interface ChangeManagementPageProps {
   adapter?: ChangeSourceAdapter;
 }
 
+interface ChangeRequestToken {
+  adapter: ChangeSourceAdapter;
+  query: ChangeQuery;
+  retryVersion: number;
+}
+
 export function ChangeManagementPage({
   adapter = mockChangeSourceAdapter,
 }: ChangeManagementPageProps) {
@@ -48,14 +54,15 @@ export function ChangeManagementPage({
   const [error, setError] = useState<string | null>(null);
   const [selectedRecord, setSelectedRecord] = useState<ChangeRecord | null>(null);
   const [retryVersion, setRetryVersion] = useState(0);
-  const [settledRequest, setSettledRequest] = useState<{
-    query: ChangeQuery | null;
-    retryVersion: number;
-  }>({ query: null, retryVersion: -1 });
+  const requestToken = useMemo<ChangeRequestToken>(
+    () => ({ adapter, query, retryVersion }),
+    [adapter, query, retryVersion],
+  );
+  const [settledRequestToken, setSettledRequestToken] = useState<ChangeRequestToken | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
   const selectedTriggerRef = useRef<HTMLButtonElement | null>(null);
   const selectedRecordRef = useRef<ChangeRecord | null>(null);
-  const loading = settledRequest.query !== query || settledRequest.retryVersion !== retryVersion;
+  const loading = settledRequestToken !== requestToken;
   const visibleResult = !loading && !error ? result : null;
 
   useEffect(() => {
@@ -69,7 +76,7 @@ export function ChangeManagementPage({
 
         setResult(nextResult);
         setError(null);
-        setSettledRequest({ query, retryVersion });
+        setSettledRequestToken(requestToken);
 
         const currentSelectedRecord = selectedRecordRef.current;
         if (
@@ -87,14 +94,14 @@ export function ChangeManagementPage({
         }
 
         setError(reason instanceof Error ? reason.message : "变更数据查询失败");
-        setSettledRequest({ query, retryVersion });
+        setSettledRequestToken(requestToken);
       },
     );
 
     return () => {
       active = false;
     };
-  }, [adapter, query, retryVersion]);
+  }, [adapter, query, requestToken]);
 
   const summary = useMemo(
     () => (visibleResult ? summarizeChanges(visibleResult.records) : null),

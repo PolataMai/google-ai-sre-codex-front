@@ -80,6 +80,11 @@ async function mount(element) {
 
   return {
     ...dom,
+    async render(nextElement) {
+      await act(async () => {
+        root.render(nextElement);
+      });
+    },
     async unmount() {
       await act(async () => {
         root.unmount();
@@ -254,6 +259,73 @@ test("ignores an older response that settles after the current query", async () 
     });
     assert.match(mounted.container.textContent, new RegExp(MOCK_CHANGES[0].title));
     assert.doesNotMatch(mounted.container.textContent, new RegExp(MOCK_CHANGES[2].title));
+  } finally {
+    await mounted.unmount();
+  }
+});
+
+test("resetting filters while requests are pending keeps stale results hidden", async () => {
+  const requests = [];
+  const adapter = {
+    search(query) {
+      const request = deferred();
+      requests.push({ query, request });
+      return request.promise;
+    },
+  };
+  const mounted = await mount(createElement(ChangeManagementPage, { adapter }));
+
+  try {
+    await act(async () => {
+      requests[0].request.resolve(searchResult([MOCK_CHANGES[0]]));
+      await requests[0].request.promise;
+    });
+    assert.match(mounted.container.textContent, new RegExp(MOCK_CHANGES[0].title));
+
+    const project = mounted.container.querySelector("select");
+    assert.ok(project);
+    await act(async () => {
+      project.value = "支付平台";
+      project.dispatchEvent(new mounted.window.Event("change", { bubbles: true }));
+    });
+    assert.equal(requests.length, 2);
+
+    const reset = Array.from(mounted.container.querySelectorAll("button")).find(
+      (button) => button.textContent === "一键清空",
+    );
+    assert.ok(reset);
+    await act(async () => {
+      reset.click();
+    });
+
+    assert.equal(requests.length, 3);
+    assert.match(mounted.container.textContent, /正在查询变更记录/);
+    assert.doesNotMatch(mounted.container.textContent, /数据已同步/);
+    assert.doesNotMatch(mounted.container.textContent, new RegExp(MOCK_CHANGES[0].title));
+  } finally {
+    await mounted.unmount();
+  }
+});
+
+test("changing adapters keeps the previous adapter result hidden until the new search settles", async () => {
+  const firstRequest = deferred();
+  const secondRequest = deferred();
+  const firstAdapter = { search: () => firstRequest.promise };
+  const secondAdapter = { search: () => secondRequest.promise };
+  const mounted = await mount(createElement(ChangeManagementPage, { adapter: firstAdapter }));
+
+  try {
+    await act(async () => {
+      firstRequest.resolve(searchResult([MOCK_CHANGES[0]]));
+      await firstRequest.promise;
+    });
+    assert.match(mounted.container.textContent, new RegExp(MOCK_CHANGES[0].title));
+
+    await mounted.render(createElement(ChangeManagementPage, { adapter: secondAdapter }));
+
+    assert.match(mounted.container.textContent, /正在查询变更记录/);
+    assert.doesNotMatch(mounted.container.textContent, /数据已同步/);
+    assert.doesNotMatch(mounted.container.textContent, new RegExp(MOCK_CHANGES[0].title));
   } finally {
     await mounted.unmount();
   }

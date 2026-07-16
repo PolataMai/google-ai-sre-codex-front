@@ -1,4 +1,3 @@
-import type { Metadata } from "next";
 import { AppShell } from "./components/AppShell";
 import {
   ATTENTION_ITEMS,
@@ -6,11 +5,12 @@ import {
   RECENT_CHANGES,
   RISK_TREND,
 } from "./operations-data";
+import { createPageMetadata } from "./page-metadata";
 
-export const metadata: Metadata = {
-  title: "运行概览 · OpsPilot",
-  description: "掌握生产运行状态、变更风险和需要关注的运维事项。",
-};
+export const metadata = createPageMetadata(
+  "运行概览 · OpsPilot",
+  "掌握生产运行状态、变更风险和需要关注的运维事项。",
+);
 
 export default function OverviewPage() {
   return (
@@ -52,7 +52,11 @@ export default function OverviewPage() {
                 <span data-tone="healthy">低</span>
               </div>
             </div>
-            <div className="risk-trend" role="img" aria-label="近 7 天不同风险等级的变更数量">
+            <div
+              className="risk-trend"
+              role="img"
+              aria-label="近 7 天变更总数柱状图，完整风险分级数据见后表"
+            >
               {RISK_TREND.map((point) => (
                 <div className="risk-trend__point" key={point.date}>
                   <div className="risk-trend__bar" aria-hidden="true">
@@ -65,6 +69,23 @@ export default function OverviewPage() {
                 </div>
               ))}
             </div>
+            <table className="sr-only" aria-label="风险趋势明细">
+              <caption>近 7 天每日高、中、低风险变更数量</caption>
+              <thead>
+                <tr><th>日期</th><th>高风险</th><th>中风险</th><th>低风险</th><th>总数</th></tr>
+              </thead>
+              <tbody>
+                {RISK_TREND.map((point) => (
+                  <tr key={point.date}>
+                    <th scope="row">{point.label}</th>
+                    <td>{point.high}</td>
+                    <td>{point.medium}</td>
+                    <td>{point.low}</td>
+                    <td>{point.high + point.medium + point.low}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
           </section>
 
           <section className="data-panel" aria-labelledby="attention-title">

@@ -491,8 +491,14 @@ button:disabled {
   border-radius: 3px;
 }
 
-.risk-trend__bar span[data-tone="critical"] { background: var(--risk-high); }
-.risk-trend__bar span[data-tone="warning"] { background: #f79009; }
+.risk-trend__bar span[data-tone="critical"] {
+  background: repeating-linear-gradient(135deg, #b42318 0 3px, #f04438 3px 6px);
+}
+
+.risk-trend__bar span[data-tone="warning"] {
+  background: repeating-linear-gradient(0deg, #dc6803 0 3px, #fdb022 3px 6px);
+}
+
 .risk-trend__bar span[data-tone="healthy"] { background: #6ce9a6; }
 
 .risk-trend__point strong {

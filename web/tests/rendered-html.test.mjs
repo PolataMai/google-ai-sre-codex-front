@@ -226,18 +226,21 @@ test("server-renders the change management product shell", async () => {
 
 test("renders every primary route with real links and one active destination", async () => {
   const routes = [
-    ["/", "运行概览"],
-    ["/incidents", "事故调查"],
-    ["/changes", "变更中心"],
-    ["/services", "服务目录"],
-    ["/sources", "数据源"],
+    ["/", "运行概览", "运行概览 · OpsPilot"],
+    ["/incidents", "事故调查", "事故调查 · OpsPilot"],
+    ["/changes", "变更中心", "变更中心 · OpsPilot"],
+    ["/services", "服务目录", "服务目录 · OpsPilot"],
+    ["/sources", "数据源", "数据源 · OpsPilot"],
   ];
 
-  for (const [path, heading] of routes) {
+  for (const [path, heading, pageTitle] of routes) {
     const response = await render(path);
     assert.equal(response.status, 200, `${path} should render successfully`);
     const html = await response.text();
     assert.match(html, new RegExp(`<h1[^>]*>${heading}</h1>`, "i"));
+    assert.match(html, new RegExp(`<title>${pageTitle}</title>`, "i"));
+    assert.match(html, new RegExp(`<meta property="og:title" content="${pageTitle}"`, "i"));
+    assert.match(html, new RegExp(`<meta name="twitter:title" content="${pageTitle}"`, "i"));
 
     for (const [href] of routes) {
       assert.match(html, new RegExp(`<a[^>]*href="${href}"[^>]*>`, "i"));
@@ -265,6 +268,25 @@ test("shows realistic operational content on every companion page", async () => 
       assert.match(html, new RegExp(content));
     }
   }
+});
+
+test("exposes risk trend values without relying on color and keeps summary data consistent", async () => {
+  const overviewResponse = await render("/");
+  const overviewHtml = await overviewResponse.text();
+  assert.match(overviewHtml, /<table[^>]*aria-label="风险趋势明细"/i);
+  assert.match(overviewHtml, /<th[^>]*>高风险<\/th>/i);
+  assert.match(overviewHtml, /<th[^>]*>中风险<\/th>/i);
+  assert.match(overviewHtml, /<th[^>]*>低风险<\/th>/i);
+  assert.match(overviewHtml, /26 个健康 · 1 个降级 · 1 个观察/);
+
+  const incidentResponse = await render("/incidents");
+  const incidentHtml = await incidentResponse.text();
+  assert.match(incidentHtml, /<dd>100%<\/dd>/);
+  assert.match(incidentHtml, /4 \/ 4 个事故关联变更/);
+
+  const stylesheet = await readFile(new URL("../app/globals.css", import.meta.url), "utf8");
+  assert.match(stylesheet, /\.risk-trend__bar span\[data-tone="critical"\][^{]*\{[^}]*repeating-linear-gradient/s);
+  assert.match(stylesheet, /\.risk-trend__bar span\[data-tone="warning"\][^{]*\{[^}]*repeating-linear-gradient/s);
 });
 
 test("defines the structural hooks, metadata, and responsive accessibility contract", async () => {

@@ -1,10 +1,11 @@
-import type { Metadata } from "next";
 import { AppShell } from "../components/AppShell";
 import { INCIDENTS } from "../operations-data";
+import { createPageMetadata } from "../page-metadata";
 
-export const metadata: Metadata = {
-  title: "事故调查 · OpsPilot",
-};
+export const metadata = createPageMetadata(
+  "事故调查 · OpsPilot",
+  "汇总事故状态、影响范围和关联变更，缩短故障定位路径。",
+);
 
 export default function IncidentsPage() {
   return (
@@ -23,7 +24,7 @@ export default function IncidentsPage() {
           <div data-tone="warning"><dt>处理中</dt><dd>1</dd><p>P2 · 订单编排</p></div>
           <div data-tone="info"><dt>监控中</dt><dd>1</dd><p>已恢复核心指标</p></div>
           <div data-tone="healthy"><dt>平均恢复时间</dt><dd>26m</dd><p>较上周缩短 9 分钟</p></div>
-          <div data-tone="neutral"><dt>变更关联率</dt><dd>75%</dd><p>3 / 4 个事故关联变更</p></div>
+          <div data-tone="neutral"><dt>变更关联率</dt><dd>100%</dd><p>4 / 4 个事故关联变更</p></div>
         </dl>
 
         <section className="data-panel" aria-labelledby="incident-list-title">

@@ -1,10 +1,11 @@
-import type { Metadata } from "next";
 import { AppShell } from "../components/AppShell";
 import { SERVICES } from "../operations-data";
+import { createPageMetadata } from "../page-metadata";
 
-export const metadata: Metadata = {
-  title: "服务目录 · OpsPilot",
-};
+export const metadata = createPageMetadata(
+  "服务目录 · OpsPilot",
+  "统一查看服务归属、运行环境、健康度和近期变更。",
+);
 
 export default function ServicesPage() {
   return (

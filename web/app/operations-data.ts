@@ -71,19 +71,19 @@ export interface SourceConnection {
 }
 
 export const OVERVIEW_METRICS: readonly OverviewMetric[] = [
-  { label: "生产服务", value: "28", detail: "27 个健康 · 1 个降级", tone: "healthy" },
+  { label: "生产服务", value: "28", detail: "26 个健康 · 1 个降级 · 1 个观察", tone: "healthy" },
   { label: "近 7 天变更", value: "142", detail: "较上周减少 8.4%", tone: "info" },
   { label: "进行中事故", value: "2", detail: "P1 0 个 · P2 1 个", tone: "warning" },
   { label: "高风险变更", value: "6", detail: "4 个已完成 · 2 个待关注", tone: "critical" },
 ];
 
 export const RISK_TREND: readonly RiskTrendPoint[] = [
-  { date: "2026-07-10", label: "07/10", high: 1, medium: 5, low: 12 },
-  { date: "2026-07-11", label: "07/11", high: 0, medium: 4, low: 14 },
-  { date: "2026-07-12", label: "07/12", high: 1, medium: 3, low: 9 },
-  { date: "2026-07-13", label: "07/13", high: 2, medium: 7, low: 16 },
-  { date: "2026-07-14", label: "07/14", high: 0, medium: 5, low: 18 },
-  { date: "2026-07-15", label: "07/15", high: 1, medium: 6, low: 15 },
+  { date: "2026-07-10", label: "07/10", high: 1, medium: 5, low: 13 },
+  { date: "2026-07-11", label: "07/11", high: 0, medium: 4, low: 15 },
+  { date: "2026-07-12", label: "07/12", high: 1, medium: 3, low: 10 },
+  { date: "2026-07-13", label: "07/13", high: 2, medium: 7, low: 17 },
+  { date: "2026-07-14", label: "07/14", high: 0, medium: 5, low: 19 },
+  { date: "2026-07-15", label: "07/15", high: 1, medium: 6, low: 16 },
   { date: "2026-07-16", label: "07/16", high: 1, medium: 4, low: 12 },
 ];
 

@@ -1,10 +1,11 @@
-import type { Metadata } from "next";
 import { AppShell } from "../components/AppShell";
 import { SOURCE_CONNECTIONS } from "../operations-data";
+import { createPageMetadata } from "../page-metadata";
 
-export const metadata: Metadata = {
-  title: "数据源 · OpsPilot",
-};
+export const metadata = createPageMetadata(
+  "数据源 · OpsPilot",
+  "监控发布、配置和数据库变更源的连接与同步状态。",
+);
 
 export default function SourcesPage() {
   return (

@@ -73,7 +73,7 @@ export interface SourceConnection {
 export const OVERVIEW_METRICS: readonly OverviewMetric[] = [
   { label: "生产服务", value: "28", detail: "26 个健康 · 1 个降级 · 1 个观察", tone: "healthy" },
   { label: "近 7 天变更", value: "142", detail: "较上周减少 8.4%", tone: "info" },
-  { label: "进行中事故", value: "2", detail: "P1 0 个 · P2 1 个", tone: "warning" },
+  { label: "进行中事故", value: "2", detail: "P1 0 个 · P2 2 个", tone: "warning" },
   { label: "高风险变更", value: "6", detail: "4 个已完成 · 2 个待关注", tone: "critical" },
 ];
 

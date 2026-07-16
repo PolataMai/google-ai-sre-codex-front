@@ -278,6 +278,7 @@ test("exposes risk trend values without relying on color and keeps summary data 
   assert.match(overviewHtml, /<th[^>]*>中风险<\/th>/i);
   assert.match(overviewHtml, /<th[^>]*>低风险<\/th>/i);
   assert.match(overviewHtml, /26 个健康 · 1 个降级 · 1 个观察/);
+  assert.match(overviewHtml, /P1 0 个 · P2 2 个/);
 
   const incidentResponse = await render("/incidents");
   const incidentHtml = await incidentResponse.text();

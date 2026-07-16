@@ -12,13 +12,17 @@ const SOURCE_GLYPHS: Record<ChangeSourceType, string> = {
   database: "数",
 };
 
+export function getSourceLabel(sourceType: ChangeSourceType): string {
+  return SOURCE_LABELS[sourceType] ?? "未知来源";
+}
+
 interface SourceMarkProps {
   sourceType: ChangeSourceType;
   sourceName?: string;
 }
 
 export function SourceMark({ sourceType, sourceName }: SourceMarkProps) {
-  const label = SOURCE_LABELS[sourceType];
+  const label = getSourceLabel(sourceType);
 
   return (
     <span

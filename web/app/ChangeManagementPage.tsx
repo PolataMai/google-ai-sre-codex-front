@@ -199,7 +199,7 @@ export function ChangeManagementPage({
         <ChangeFilters
           query={query}
           projects={PROJECTS}
-          resultCount={visibleResult?.records.length ?? 0}
+          resultCount={visibleResult?.records.length ?? null}
           onChange={setQuery}
           onReset={() => setQuery(INITIAL_QUERY)}
         />

@@ -550,6 +550,7 @@ button:disabled {
 }
 
 .change-filter__active button {
+  max-width: 100%;
   min-height: 28px;
   padding: 4px 9px;
   border: 1px solid #b2ccff;
@@ -557,6 +558,7 @@ button:disabled {
   color: #1849a9;
   background: var(--release-soft);
   font-size: 0.67rem;
+  overflow-wrap: anywhere;
 }
 
 .change-filter__active .change-filter__reset {

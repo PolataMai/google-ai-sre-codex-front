@@ -249,6 +249,10 @@ test("defines the structural hooks, metadata, and responsive accessibility contr
   assert.match(stylesheet, /\.change-filter__control input::placeholder\s*{[^}]*color:\s*var\(--text-muted\)/s);
   assert.match(stylesheet, /@media\s*\(max-width:\s*1100px\)/);
   assert.match(stylesheet, /@media\s*\(max-width:\s*720px\)/);
+  assert.match(
+    stylesheet,
+    /\.change-filter__active button\s*\{[^}]*max-width:\s*100%;[^}]*overflow-wrap:\s*anywhere;/s,
+  );
   assert.match(stylesheet, /min-height:\s*44px/);
   assert.match(stylesheet, /\.detail-drawer\s*{[^}]*width:\s*100%/s);
   assert.match(stylesheet, /:focus-visible/);
@@ -306,6 +310,26 @@ test("a failed refresh does not present stale result metadata as current", async
     assert.match(mounted.container.textContent, /同步失败/);
     assert.doesNotMatch(mounted.container.textContent, /数据已同步/);
     assert.doesNotMatch(mounted.container.textContent, /1 条记录/);
+  } finally {
+    await mounted.unmount();
+  }
+});
+
+test("filter result live region announces a pending query instead of zero results", async () => {
+  const request = deferred();
+  const mounted = await mount(
+    createElement(ChangeManagementPage, {
+      adapter: { search: () => request.promise },
+    }),
+  );
+
+  try {
+    const liveResult = mounted.container.querySelector(
+      '.change-filter__footer > p[aria-live="polite"]',
+    );
+    assert.ok(liveResult);
+    assert.equal(liveResult.textContent, "查询中");
+    assert.doesNotMatch(mounted.container.textContent, /找到 0 条变更/);
   } finally {
     await mounted.unmount();
   }
@@ -548,6 +572,28 @@ test("drawer renders every source plugin and keeps keyboard focus contained", as
     assert.equal(mounted.container.querySelector(".sidebar").inert, false);
     assert.equal(mounted.container.querySelector("#change-main").inert, false);
     assert.equal(mounted.window.document.activeElement, trigger);
+  } finally {
+    await mounted.unmount();
+  }
+});
+
+test("drawer preserves common fields and safely falls back for a runtime unknown source", async () => {
+  const unknownSourceRecord = {
+    ...MOCK_CHANGES[0],
+    id: "CHG-RUNTIME-UNKNOWN",
+    sourceType: "workflow",
+    sourceName: "Internal Workflow",
+    title: "未知来源运行时记录",
+    details: { stage: "approval" },
+  };
+  const mounted = await mount(createElement(DrawerHarness, { record: unknownSourceRecord }));
+
+  try {
+    assert.match(mounted.container.textContent, /未知来源运行时记录/);
+    assert.match(mounted.container.textContent, /CHG-RUNTIME-UNKNOWN/);
+    assert.match(mounted.container.textContent, /Internal Workflow/);
+    assert.match(mounted.container.textContent, /类型：未知来源/);
+    assert.match(mounted.container.textContent, /暂不支持该来源详情/);
   } finally {
     await mounted.unmount();
   }

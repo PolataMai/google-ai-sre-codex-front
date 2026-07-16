@@ -18,6 +18,66 @@ test("combines project, source, environment, and risk filters", () => {
   assert.ok(result.every((item) => item.sourceType === "config"));
 });
 
+test("includes records from the selected environment independently", () => {
+  const result = filterChanges(MOCK_CHANGES, {
+    project: "all",
+    range: "30d",
+    keyword: "",
+    sourceTypes: [],
+    environments: ["staging"],
+    risks: [],
+    statuses: [],
+  });
+
+  assert.ok(result.length > 0);
+  assert.ok(result.some((item) => item.environment === "staging"));
+});
+
+test("excludes records outside the selected environment independently", () => {
+  const result = filterChanges(MOCK_CHANGES, {
+    project: "all",
+    range: "30d",
+    keyword: "",
+    sourceTypes: [],
+    environments: ["staging"],
+    risks: [],
+    statuses: [],
+  });
+
+  assert.ok(result.every((item) => item.environment === "staging"));
+  assert.ok(!result.some((item) => item.environment === "production"));
+});
+
+test("includes records from the selected risk level independently", () => {
+  const result = filterChanges(MOCK_CHANGES, {
+    project: "all",
+    range: "30d",
+    keyword: "",
+    sourceTypes: [],
+    environments: [],
+    risks: ["low"],
+    statuses: [],
+  });
+
+  assert.ok(result.length > 0);
+  assert.ok(result.some((item) => item.riskLevel === "low"));
+});
+
+test("excludes records outside the selected risk level independently", () => {
+  const result = filterChanges(MOCK_CHANGES, {
+    project: "all",
+    range: "30d",
+    keyword: "",
+    sourceTypes: [],
+    environments: [],
+    risks: ["low"],
+    statuses: [],
+  });
+
+  assert.ok(result.every((item) => item.riskLevel === "low"));
+  assert.ok(!result.some((item) => item.riskLevel === "high"));
+});
+
 test("matches source-specific searchable text", () => {
   const result = filterChanges(MOCK_CHANGES, {
     project: "all",
@@ -34,11 +94,46 @@ test("groups records in reverse chronological order", () => {
   assert.ok(new Date(groups[0].records[0].occurredAt) >= new Date(groups.at(-1).records[0].occurredAt));
 });
 
+test("groups UTC and non-+08 timestamps by their Asia/Shanghai calendar day", () => {
+  const records = [
+    {
+      ...MOCK_CHANGES[0],
+      id: "shanghai-next-day",
+      occurredAt: "2026-07-15T16:30:00Z",
+    },
+    {
+      ...MOCK_CHANGES[0],
+      id: "shanghai-same-day-newer",
+      occurredAt: "2026-07-15T15:30:00Z",
+    },
+    {
+      ...MOCK_CHANGES[0],
+      id: "shanghai-same-day-older",
+      occurredAt: "2026-07-16T00:15:00+09:00",
+    },
+  ];
+
+  const groups = groupChangesByDate(records);
+
+  assert.deepEqual(
+    groups.map((group) => group.date),
+    ["2026-07-16", "2026-07-15"],
+  );
+  assert.deepEqual(
+    groups.map((group) => group.records.map((record) => record.id)),
+    [["shanghai-next-day"], ["shanghai-same-day-newer", "shanghai-same-day-older"]],
+  );
+});
+
 test("derives summary metrics from the filtered records", () => {
   const summary = summarizeChanges(MOCK_CHANGES);
   assert.equal(summary.total, MOCK_CHANGES.length);
   assert.equal(summary.highRisk, MOCK_CHANGES.filter((item) => item.riskLevel === "high").length);
   assert.equal(summary.failedOrRolledBack, MOCK_CHANGES.filter((item) => ["failed", "rolled_back"].includes(item.status)).length);
+  assert.equal(
+    summary.affectedServices,
+    new Set(MOCK_CHANGES.map((item) => `${item.project}:${item.service}`)).size,
+  );
 });
 
 test("filters records by status", () => {

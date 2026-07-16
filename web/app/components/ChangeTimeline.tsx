@@ -1,6 +1,6 @@
 import type { ChangeRecord, ChangeStatus, Environment, RiskLevel } from "../change-source";
 import { groupChangesByDate } from "../change-utils";
-import { SOURCE_LABELS, SourceMark } from "./SourceMark";
+import { getSourceLabel, SourceMark } from "./SourceMark";
 
 const STATUS_LABELS: Record<ChangeStatus, string> = {
   success: "成功",
@@ -75,7 +75,7 @@ export function ChangeTimeline({ records, onSelect }: ChangeTimelineProps) {
                       type="button"
                       className="change-timeline__record w-full"
                       data-risk={record.riskLevel}
-                      aria-label={`${SOURCE_LABELS[record.sourceType]}变更，${record.title}，项目 ${record.project}，${STATUS_LABELS[record.status]}，${time}`}
+                      aria-label={`${getSourceLabel(record.sourceType)}变更，${record.title}，项目 ${record.project}，${STATUS_LABELS[record.status]}，${time}`}
                       onClick={(event) => onSelect(record, event.currentTarget)}
                     >
                       <span className="change-timeline__rail" aria-hidden="true" />

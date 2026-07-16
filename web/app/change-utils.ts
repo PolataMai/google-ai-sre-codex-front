@@ -18,6 +18,24 @@ const RANGE_MILLISECONDS: Record<TimeRange, number> = {
   "30d": 30 * 24 * 60 * 60 * 1_000,
 };
 
+const SHANGHAI_DATE_FORMATTER = new Intl.DateTimeFormat("en", {
+  year: "numeric",
+  month: "2-digit",
+  day: "2-digit",
+  timeZone: "Asia/Shanghai",
+});
+
+function shanghaiDateKey(occurredAt: string): string {
+  const parts = Object.fromEntries(
+    SHANGHAI_DATE_FORMATTER.formatToParts(new Date(occurredAt)).map(({ type, value }) => [
+      type,
+      value,
+    ]),
+  );
+
+  return `${parts.year}-${parts.month}-${parts.day}`;
+}
+
 function searchableText(record: ChangeRecord): string {
   const commonText = [
     record.id,
@@ -97,7 +115,7 @@ export function groupChangesByDate(records: ChangeRecord[]): ChangeDateGroup[] {
   for (const record of [...records].sort(
     (left, right) => new Date(right.occurredAt).getTime() - new Date(left.occurredAt).getTime(),
   )) {
-    const date = record.occurredAt.slice(0, 10);
+    const date = shanghaiDateKey(record.occurredAt);
     const group = groups.get(date);
 
     if (group) {

@@ -3,7 +3,7 @@
 import { useEffect, useRef, useState } from "react";
 import type { RefObject } from "react";
 import type { ChangeRecord, ChangeStatus, Environment, RiskLevel } from "../change-source";
-import { SOURCE_LABELS, SourceMark } from "./SourceMark";
+import { getSourceLabel, SourceMark } from "./SourceMark";
 
 const STATUS_LABELS: Record<ChangeStatus, string> = {
   success: "成功",
@@ -110,10 +110,9 @@ function SourceDetails({ record }: { record: ChangeRecord }) {
           <DetailRow term="审核单号">{record.details.approvalTicket}</DetailRow>
         </dl>
       );
+    default:
+      return <p>暂不支持该来源详情</p>;
   }
-
-  const exhaustiveRecord: never = record;
-  return exhaustiveRecord;
 }
 
 export function ChangeDetailDrawer({
@@ -187,6 +186,7 @@ export function ChangeDetailDrawer({
   const titleId = `change-detail-title-${record.id}`;
   const summaryId = `change-detail-summary-${record.id}`;
   const recordId = record.id;
+  const sourceLabel = getSourceLabel(record.sourceType);
 
   async function copyRecordId() {
     try {
@@ -227,7 +227,7 @@ export function ChangeDetailDrawer({
         <div className="detail-drawer__body">
           <p id={summaryId}>{record.summary}</p>
           <div className="detail-drawer__badges">
-            <span>类型：{SOURCE_LABELS[record.sourceType]}</span>
+            <span>类型：{sourceLabel}</span>
             <span data-status={record.status}>状态：{STATUS_LABELS[record.status]}</span>
             <span data-risk={record.riskLevel}>风险：{RISK_LABELS[record.riskLevel]}</span>
           </div>
@@ -272,7 +272,7 @@ export function ChangeDetailDrawer({
           </section>
 
           <section aria-labelledby="change-source-details">
-            <h3 id="change-source-details">{SOURCE_LABELS[record.sourceType]}详情</h3>
+            <h3 id="change-source-details">{sourceLabel}详情</h3>
             <SourceDetails record={record} />
           </section>
 

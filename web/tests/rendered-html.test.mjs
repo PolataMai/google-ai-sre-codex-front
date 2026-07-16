@@ -139,13 +139,13 @@ const DEFAULT_RENDER_HEADERS = {
   "x-forwarded-proto": "https",
 };
 
-async function render(headers = DEFAULT_RENDER_HEADERS) {
+async function render(path = "/", headers = DEFAULT_RENDER_HEADERS) {
   const workerUrl = new URL("../dist/server/index.js", import.meta.url);
   workerUrl.searchParams.set("test", `${process.pid}-${Date.now()}`);
   const { default: worker } = await import(workerUrl.href);
 
   return worker.fetch(
-    new Request("https://change-center.example/", {
+    new Request(new URL(path, "https://change-center.example"), {
       headers,
     }),
     {
@@ -161,7 +161,7 @@ async function render(headers = DEFAULT_RENDER_HEADERS) {
 }
 
 test("malformed metadata headers fall back to safe absolute origins", async () => {
-  const hostFallbackResponse = await render({
+  const hostFallbackResponse = await render("/", {
     accept: "text/html",
     host: "safe.opspilot.example",
     "x-forwarded-host": "[",
@@ -173,7 +173,7 @@ test("malformed metadata headers fall back to safe absolute origins", async () =
     /<meta property="og:image" content="https:\/\/safe\.opspilot\.example\/og\.png"\/>/i,
   );
 
-  const localFallbackResponse = await render({
+  const localFallbackResponse = await render("/", {
     accept: "text/html",
     host: "attacker.example/path",
     "x-forwarded-host": "user@example.net",
@@ -189,7 +189,7 @@ test("malformed metadata headers fall back to safe absolute origins", async () =
 });
 
 test("server-renders the change management product shell", async () => {
-  const response = await render();
+  const response = await render("/changes");
   assert.equal(response.status, 200);
   assert.match(response.headers.get("content-type") ?? "", /^text\/html\b/i);
 
@@ -224,17 +224,45 @@ test("server-renders the change management product shell", async () => {
   );
 });
 
+test("renders every primary route with real links and one active destination", async () => {
+  const routes = [
+    ["/", "运行概览"],
+    ["/incidents", "事故调查"],
+    ["/changes", "变更中心"],
+    ["/services", "服务目录"],
+    ["/sources", "数据源"],
+  ];
+
+  for (const [path, heading] of routes) {
+    const response = await render(path);
+    assert.equal(response.status, 200, `${path} should render successfully`);
+    const html = await response.text();
+    assert.match(html, new RegExp(`<h1[^>]*>${heading}</h1>`, "i"));
+
+    for (const [href] of routes) {
+      assert.match(html, new RegExp(`<a[^>]*href="${href}"[^>]*>`, "i"));
+    }
+
+    const currentLinks = html.match(/<a[^>]*aria-current="page"[^>]*>/gi) ?? [];
+    assert.equal(currentLinks.length, 1, `${path} should expose one current navigation link`);
+    assert.match(currentLinks[0], new RegExp(`href="${path}"`, "i"));
+  }
+});
+
 test("defines the structural hooks, metadata, and responsive accessibility contract", async () => {
-  const [page, timeline, drawer, layout, stylesheet] = await Promise.all([
+  const [page, shell, timeline, drawer, layout, stylesheet] = await Promise.all([
     readFile(new URL("../app/ChangeManagementPage.tsx", import.meta.url), "utf8"),
+    readFile(new URL("../app/components/AppShell.tsx", import.meta.url), "utf8"),
     readFile(new URL("../app/components/ChangeTimeline.tsx", import.meta.url), "utf8"),
     readFile(new URL("../app/components/ChangeDetailDrawer.tsx", import.meta.url), "utf8"),
     readFile(new URL("../app/layout.tsx", import.meta.url), "utf8"),
     readFile(new URL("../app/globals.css", import.meta.url), "utf8"),
   ]);
 
-  assert.match(page, /className="change-shell"/);
-  assert.match(page, /className="sidebar"/);
+  assert.match(shell, /className="change-shell"/);
+  assert.match(shell, /className="sidebar"/);
+  assert.match(shell, /aria-current/);
+  assert.match(shell, /<Link/);
   assert.match(page, /aria-live="polite"/);
   assert.match(timeline, /className="change-timeline"/);
   assert.match(drawer, /className="detail-drawer"/);

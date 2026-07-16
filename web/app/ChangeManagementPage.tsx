@@ -133,28 +133,7 @@ export function ChangeManagementPage({
   }
 
   return (
-    <div className="change-shell">
-      <aside className="sidebar">
-        <div className="sidebar__brand" aria-label="OpsPilot">
-          <span aria-hidden="true">OP</span>
-          <strong>OpsPilot</strong>
-        </div>
-        <nav aria-label="主导航">
-          <ul>
-            <li>概览</li>
-            <li>事故调查</li>
-            <li aria-current="page">变更中心</li>
-            <li>服务目录</li>
-            <li>数据源</li>
-          </ul>
-        </nav>
-        <div className="sidebar__account">
-          <span className="sidebar__avatar" aria-hidden="true">林</span>
-          <span>林致远 · SRE</span>
-          <span>系统连接正常</span>
-        </div>
-      </aside>
-
+    <>
       <main className="change-main" id="change-main">
         <header className="change-header">
           <div>
@@ -278,6 +257,6 @@ export function ChangeManagementPage({
           onClose={closeDrawer}
         />
       ) : null}
-    </div>
+    </>
   );
 }

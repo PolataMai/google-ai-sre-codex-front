@@ -249,6 +249,24 @@ test("renders every primary route with real links and one active destination", a
   }
 });
 
+test("shows realistic operational content on every companion page", async () => {
+  const expectations = [
+    ["/", ["近 7 天变更", "风险趋势", "需要关注"]],
+    ["/incidents", ["INC-20260716-003", "关联变更", "处理中"]],
+    ["/services", ["支付网关", "健康度", "生产环境"]],
+    ["/sources", ["发布流水线", "最近同步", "数据库审计"]],
+  ];
+
+  for (const [path, expectedContent] of expectations) {
+    const response = await render(path);
+    assert.equal(response.status, 200);
+    const html = await response.text();
+    for (const content of expectedContent) {
+      assert.match(html, new RegExp(content));
+    }
+  }
+});
+
 test("defines the structural hooks, metadata, and responsive accessibility contract", async () => {
   const [page, shell, timeline, drawer, layout, stylesheet] = await Promise.all([
     readFile(new URL("../app/ChangeManagementPage.tsx", import.meta.url), "utf8"),

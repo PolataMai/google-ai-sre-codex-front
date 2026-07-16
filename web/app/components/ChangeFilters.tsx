@@ -9,7 +9,8 @@ import type {
 export interface ChangeFiltersProps {
   query: ChangeQuery;
   projects: string[];
-  resultCount: number | null;
+  resultCount: number;
+  resultStatus: "loading" | "error" | "ready";
   onChange(next: ChangeQuery): void;
   onReset(): void;
 }
@@ -95,6 +96,7 @@ export function ChangeFilters({
   query,
   projects,
   resultCount,
+  resultStatus,
   onChange,
   onReset,
 }: ChangeFiltersProps) {
@@ -220,7 +222,13 @@ export function ChangeFilters({
       </div>
 
       <div className="change-filter__footer">
-        <p aria-live="polite">{resultCount === null ? "查询中" : `找到 ${resultCount} 条变更`}</p>
+        <p aria-live="polite">
+          {resultStatus === "loading"
+            ? "查询中"
+            : resultStatus === "error"
+              ? "查询失败"
+              : `找到 ${resultCount} 条变更`}
+        </p>
         {activeFilters.length > 0 ? (
           <div className="change-filter__active" aria-label="已启用的筛选条件">
             {activeFilters.map((filter) => (

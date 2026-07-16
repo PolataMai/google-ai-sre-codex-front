@@ -310,6 +310,12 @@ test("a failed refresh does not present stale result metadata as current", async
     assert.match(mounted.container.textContent, /同步失败/);
     assert.doesNotMatch(mounted.container.textContent, /数据已同步/);
     assert.doesNotMatch(mounted.container.textContent, /1 条记录/);
+    const filterResultLive = mounted.container.querySelector(
+      '.change-filter__footer > p[aria-live="polite"]',
+    );
+    assert.ok(filterResultLive);
+    assert.equal(filterResultLive.textContent, "查询失败");
+    assert.doesNotMatch(filterResultLive.textContent, /查询中/);
   } finally {
     await mounted.unmount();
   }
